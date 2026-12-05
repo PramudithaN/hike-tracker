@@ -1,6 +1,7 @@
 // app/tabs/leaderboard.tsx
-import { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { useCallback, useState } from 'react';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { fetchLeaderboard } from '@/lib/supabase/queries';
 import { formatElapsed } from '@/lib/utils/achievements';
@@ -11,12 +12,23 @@ const MEDAL = ['🥇', '🥈', '🥉'];
 export default function LeaderboardScreen() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchLeaderboard()
-      .then(setEntries)
-      .finally(() => setLoading(false));
+  const loadLeaderboard = useCallback(async () => {
+    try {
+      const data = await fetchLeaderboard();
+      setEntries(data);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadLeaderboard();
+    }, [loadLeaderboard]),
+  );
 
   if (loading) {
     return (
@@ -42,6 +54,16 @@ export default function LeaderboardScreen() {
           data={entries}
           keyExtractor={(_: LeaderboardEntry, i: number) => String(i)}
           contentContainerStyle={{ paddingBottom: 20 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadLeaderboard();
+              }}
+              tintColor="#7ec87e"
+            />
+          }
           renderItem={({ item, index }: { item: LeaderboardEntry; index: number }) => (
             <LeaderRow entry={item} rank={index + 1} />
           )}

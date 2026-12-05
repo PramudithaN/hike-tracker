@@ -2,31 +2,41 @@
 import { useRef } from 'react';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { insertWaypoints } from '@/lib/supabase/queries';
+import {
+  flushWaypointQueue,
+  getPersistedActiveHikeId,
+  setPersistedActiveHikeId,
+  submitWaypointsWithRetry,
+} from '@/lib/utils/offlineWaypoints';
 
 const BACKGROUND_TASK = 'BACKGROUND_LOCATION_TASK';
 
+interface BackgroundLocationTaskData {
+  locations?: Location.LocationObject[];
+}
+
 // Register the background task once at module load.
 // It fires whenever the OS delivers a new location update.
-TaskManager.defineTask(BACKGROUND_TASK, async ({ data, error }: any) => {
+TaskManager.defineTask<BackgroundLocationTaskData>(BACKGROUND_TASK, async ({ data, error }) => {
   if (error) {
     console.error('[BG Location]', error.message);
     return;
   }
-  const locations: Location.LocationObject[] = data?.locations ?? [];
+  const locations = data?.locations ?? [];
   if (locations.length === 0) return;
 
-  // Retrieve the active hike id stored in shared state/storage
-  const hikeId = (globalThis as any).__activeHikeId as string | undefined;
+  // Retrieve the active hike id persisted in AsyncStorage
+  const hikeId = await getPersistedActiveHikeId();
   if (!hikeId) return;
 
-  await insertWaypoints(
+  await submitWaypointsWithRetry(
     hikeId,
     locations.map((l) => ({
       latitude: l.coords.latitude,
       longitude: l.coords.longitude,
       altitude: l.coords.altitude ?? undefined,
       type: 'track',
+      recorded_at: new Date(l.timestamp).toISOString(),
     })),
   );
 });
@@ -64,7 +74,7 @@ export function useLocationTracking() {
 
   async function startTracking(hikeId: string) {
     if (trackingRef.current) return;
-    (globalThis as any).__activeHikeId = hikeId;
+    await setPersistedActiveHikeId(hikeId);
 
     const { status: bg } = await Location.getBackgroundPermissionsAsync();
     if (bg !== 'granted') {
@@ -96,7 +106,8 @@ export function useLocationTracking() {
     if (isRegistered) {
       await Location.stopLocationUpdatesAsync(BACKGROUND_TASK);
     }
-    (globalThis as any).__activeHikeId = undefined;
+    await flushWaypointQueue().catch(() => {});
+    await setPersistedActiveHikeId(null);
     trackingRef.current = false;
   }
 

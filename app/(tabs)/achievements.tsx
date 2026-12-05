@@ -1,6 +1,7 @@
 // app/tabs/achievements.tsx
-import { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { useCallback, useState } from 'react';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useAuthStore } from '@/store';
 import { fetchUserAchievements } from '@/lib/supabase/queries';
 import { ACHIEVEMENT_DEFS } from '@/lib/utils/achievements';
@@ -10,13 +11,24 @@ export default function AchievementsScreen() {
   const user = useAuthStore((s) => s.user);
   const [earned, setEarned] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
+  const loadAchievements = useCallback(async () => {
     if (!user) return;
-    fetchUserAchievements(user.id)
-      .then((list: Achievement[]) => setEarned(new Set(list.map((a) => a.key))))
-      .finally(() => setLoading(false));
+    try {
+      const list: Achievement[] = await fetchUserAchievements(user.id);
+      setEarned(new Set(list.map((a) => a.key)));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAchievements();
+    }, [loadAchievements]),
+  );
 
   if (loading) {
     return (
@@ -36,6 +48,16 @@ export default function AchievementsScreen() {
         numColumns={2}
         contentContainerStyle={styles.grid}
         columnWrapperStyle={{ gap: 12 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadAchievements();
+            }}
+            tintColor="#7ec87e"
+          />
+        }
         renderItem={({ item }) => (
           <BadgeCard
             emoji={item.emoji}

@@ -18,12 +18,12 @@ TrailMark is a comprehensive hiking companion app built with React Native and Ex
 
 ## ✨ Features
 
-- 📍 **Real-time GPS Tracking** - Record your exact path, altitude, and distance even when the app is in the background.
+- 📍 **Real-time GPS Tracking** - Record your exact path, altitude, and distance even when the app is in the background, with pause/resume support, offline waypoint queueing, and automatic sync.
 - 🏔️ **Summit Logging** - Specifically mark when you reach a summit to track your peak performance.
 - 🏆 **Achievements System** - Earn badges like "Mountain Goat" (10 hikes) or "Speed Demon" (under 30 min) as you progress.
 - 📊 **Global Leaderboard** - See how you rank against other hikers in total distance and hike count.
-- 🗺️ **Interactive Map View** - Visualize your current route and historical tracks directly on the map.
-- 👤 **Personal Profiles** - Track your lifetime statistics, including total distance and total hikes.
+- 🗺️ **Interactive Map & Route Replay** - Visualize your live route and tap any past hike to replay its GPS track, distance, and elevation gain.
+- 👤 **Personal Profiles** - Track your lifetime statistics, including total distance and total hikes, and edit your username.
 - 🔐 **Secure Auth** - Seamless and secure user authentication powered by Supabase.
 
 ---
@@ -94,6 +94,7 @@ Scan the QR code with your **Expo Go** app to run the project.
 | `pnpm ios` | Runs the app on an iOS simulator |
 | `pnpm web` | Opens the app in a web browser |
 | `pnpm typecheck` | Validates TypeScript types across the codebase |
+| `pnpm test` | Runs automated Jest unit tests |
 
 ---
 
@@ -104,12 +105,13 @@ hike-tracker/
 ├── android/                   # Native Android project configuration
 ├── app/                       # Expo Router screens and layouts
 │   ├── (tabs)/                # Main navigation tabs (Home, Hike, Leaderboard, etc.)
+│   ├── hike/                  # Hike detail & route replay screen
 │   └── auth/                  # Authentication flow screens
 ├── assets/                    # Static assets (icons, splash screen)
 ├── lib/                       # Core business logic and integrations
 │   ├── hooks/                 # Custom React hooks (location tracking)
 │   ├── supabase/              # Supabase client and database queries
-│   └── utils/                 # Utility functions and achievement definitions
+│   ├── utils/                 # Utility functions, offline waypoint queue, and achievements
 ├── scripts/                   # Development scripts and rule generators
 ├── store/                     # Zustand state management
 ├── supabase/                  # SQL schema and database migrations

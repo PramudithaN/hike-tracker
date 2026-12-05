@@ -35,6 +35,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="hike/[id]" />
         <Stack.Screen name="auth/login" />
         <Stack.Screen name="auth/callback" />
       </Stack>

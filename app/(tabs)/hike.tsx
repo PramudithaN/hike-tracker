@@ -8,33 +8,73 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore, useHikeStore } from '@/store';
 import { useLocationTracking } from '@/lib/hooks/useLocationTracking';
-import { createHike, markSummit, endHike, fetchUserProfile } from '@/lib/supabase/queries';
+import {
+  createHike,
+  markSummit,
+  endHike,
+  fetchUserProfile,
+  fetchUserAchievements,
+} from '@/lib/supabase/queries';
 import { formatElapsed, evaluateAchievements } from '@/lib/utils/achievements';
+import { calculateRouteMetrics, type GeoPoint } from '@/lib/utils/geo';
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : 'Something went wrong.';
+}
 
 export default function HikeScreen() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
-  const { activeHike, status, elapsedSeconds, setActiveHike, setStatus, startTimer, stopTimer, resetHike } =
-    useHikeStore();
+  const {
+    activeHike,
+    status,
+    elapsedSeconds,
+    isPaused,
+    setActiveHike,
+    setStatus,
+    startTimer,
+    pauseTimer,
+    resumeTimer,
+    stopTimer,
+    resetHike,
+  } = useHikeStore();
   const { requestPermissions, getCurrentPosition, startTracking, stopTracking } = useLocationTracking();
 
   const [loading, setLoading] = useState(false);
-  const [waypoints, setWaypoints] = useState<{ latitude: number; longitude: number }[]>([]);
+  const [waypoints, setWaypoints] = useState<GeoPoint[]>([]);
   const [currentCoords, setCurrentCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const mapRef = useRef<MapView>(null);
 
+  // Restore timer tick if app was reopened with an active, unpaused hike
+  useEffect(() => {
+    if (activeHike && status !== 'idle' && !isPaused) {
+      startTimer();
+    }
+  }, [activeHike?.id, status, isPaused]);
+
   // Keep map centred on current location during active hike
   useEffect(() => {
-    if (!activeHike || status === 'idle') return;
+    if (!activeHike || status === 'idle' || isPaused) return;
     const interval = setInterval(async () => {
-      const loc = await getCurrentPosition();
-      const coords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
-      setCurrentCoords(coords);
-      setWaypoints((prev) => [...prev, coords]);
-      mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 500);
+      try {
+        const loc = await getCurrentPosition();
+        const point: GeoPoint = {
+          latitude: loc.coords.latitude,
+          longitude: loc.coords.longitude,
+          altitude: loc.coords.altitude,
+        };
+        setCurrentCoords({ latitude: point.latitude, longitude: point.longitude });
+        setWaypoints((prev) => [...prev, point]);
+        mapRef.current?.animateToRegion(
+          { latitude: point.latitude, longitude: point.longitude, latitudeDelta: 0.005, longitudeDelta: 0.005 },
+          500,
+        );
+      } catch {
+        // Ignore transient GPS timeouts during polling
+      }
     }, 15000);
     return () => clearInterval(interval);
-  }, [activeHike, status]);
+  }, [activeHike, status, isPaused]);
 
   async function handleStartHike() {
     try {
@@ -42,6 +82,7 @@ export default function HikeScreen() {
       await requestPermissions();
       const loc = await getCurrentPosition();
       const coords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
+      const startPoint: GeoPoint = { ...coords, altitude: loc.coords.altitude };
 
       const hike = await createHike(user!.id, coords);
       await startTracking(hike.id);
@@ -50,11 +91,11 @@ export default function HikeScreen() {
       setStatus('active');
       startTimer();
       setCurrentCoords(coords);
-      setWaypoints([coords]);
+      setWaypoints([startPoint]);
 
       mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 800);
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e: unknown) {
+      Alert.alert('Error', getErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -70,8 +111,8 @@ export default function HikeScreen() {
       setActiveHike(updated);
       setStatus('summited');
       Alert.alert('🏔️ Summit reached!', `Time to summit: ${formatElapsed(elapsedSeconds)}`);
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e: unknown) {
+      Alert.alert('Error', getErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -89,16 +130,21 @@ export default function HikeScreen() {
             setLoading(true);
             const loc = await getCurrentPosition();
             const coords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
-            const completed = await endHike(activeHike.id, coords);
+            const endPoint: GeoPoint = { ...coords, altitude: loc.coords.altitude };
+            const metrics = calculateRouteMetrics([...waypoints, endPoint]);
+
             await stopTracking();
             stopTimer();
+            const completed = await endHike(activeHike.id, coords, metrics);
 
             // Evaluate achievements
-            const profile = await fetchUserProfile(user!.id);
+            const [profile, existingAchievements] = await Promise.all([
+              fetchUserProfile(user!.id),
+              fetchUserAchievements(user!.id),
+            ]);
             if (profile) {
-              const earned = await evaluateAchievements(
-                user!.id, completed, profile, new Set()
-              );
+              const earnedKeys = new Set(existingAchievements.map((a) => a.key));
+              const earned = await evaluateAchievements(user!.id, completed, profile, earnedKeys);
               if (earned.length > 0) {
                 Alert.alert('🏅 Achievement unlocked!', earned.join(', '));
               }
@@ -106,12 +152,12 @@ export default function HikeScreen() {
 
             Alert.alert(
               '🎉 Hike complete!',
-              `Total time: ${formatElapsed(completed.elapsed_seconds ?? 0)}`
+              `Total time: ${formatElapsed(completed.elapsed_seconds ?? 0)} · ${metrics.distanceKm.toFixed(2)} km`,
             );
             resetHike();
             setWaypoints([]);
-          } catch (e: any) {
-            Alert.alert('Error', e.message);
+          } catch (e: unknown) {
+            Alert.alert('Error', getErrorMessage(e));
           } finally {
             setLoading(false);
           }
@@ -129,8 +175,8 @@ export default function HikeScreen() {
       const loc = await getCurrentPosition();
       const coords = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
       mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 500);
-    } catch (e: any) {
-      Alert.alert('Location error', e.message);
+    } catch (e: unknown) {
+      Alert.alert('Location error', getErrorMessage(e));
     }
   }
 
@@ -161,7 +207,7 @@ export default function HikeScreen() {
       {status !== 'idle' && (
         <View style={styles.timerOverlay}>
           <Text style={styles.timerLabel}>
-            {status === 'summited' ? '🏔️ Descended' : '⏱ Hiking'}
+            {isPaused ? '⏸ Paused' : status === 'summited' ? '🏔️ Descended' : '⏱ Hiking'}
           </Text>
           <Text style={styles.timerValue}>{formatElapsed(elapsedSeconds)}</Text>
         </View>
@@ -187,22 +233,48 @@ export default function HikeScreen() {
 
         {status === 'active' && (
           <View style={styles.row}>
+            <TouchableOpacity
+              style={[styles.btn, styles.btnPause]}
+              onPress={isPaused ? resumeTimer : pauseTimer}
+              disabled={loading}
+            >
+              <MaterialCommunityIcons
+                name={isPaused ? 'play-circle-outline' : 'pause-circle-outline'}
+                size={22}
+                color="#fff"
+              />
+              <Text style={styles.btnText}>{isPaused ? 'Resume' : 'Pause'}</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={[styles.btn, styles.btnSummit]} onPress={handleMarkSummit} disabled={loading}>
               <MaterialCommunityIcons name="flag-checkered" size={22} color="#fff" />
-              <Text style={styles.btnText}>At summit</Text>
+              <Text style={styles.btnText}>Summit</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.btn, styles.btnEnd]} onPress={handleEndHike} disabled={loading}>
               <MaterialCommunityIcons name="stop-circle-outline" size={22} color="#fff" />
-              <Text style={styles.btnText}>End hike</Text>
+              <Text style={styles.btnText}>End</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {status === 'summited' && (
-          <TouchableOpacity style={[styles.btn, styles.btnEnd]} onPress={handleEndHike} disabled={loading}>
-            <MaterialCommunityIcons name="check-circle-outline" size={22} color="#fff" />
-            <Text style={styles.btnText}>Finish hike</Text>
-          </TouchableOpacity>
+          <View style={styles.row}>
+            <TouchableOpacity
+              style={[styles.btn, styles.btnPause]}
+              onPress={isPaused ? resumeTimer : pauseTimer}
+              disabled={loading}
+            >
+              <MaterialCommunityIcons
+                name={isPaused ? 'play-circle-outline' : 'pause-circle-outline'}
+                size={22}
+                color="#fff"
+              />
+              <Text style={styles.btnText}>{isPaused ? 'Resume' : 'Pause'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.btn, styles.btnEnd]} onPress={handleEndHike} disabled={loading}>
+              <MaterialCommunityIcons name="check-circle-outline" size={22} color="#fff" />
+              <Text style={styles.btnText}>Finish hike</Text>
+            </TouchableOpacity>
+          </View>
         )}
       </View>
     </View>
@@ -258,6 +330,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   btnStart: { backgroundColor: '#2d5a27' },
+  btnPause: { backgroundColor: '#6d4c41' },
   btnSummit: { backgroundColor: '#1565C0' },
   btnEnd: { backgroundColor: '#b71c1c' },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '600' },

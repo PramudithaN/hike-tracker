@@ -6,17 +6,22 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase/client';
+import { useAuthStore } from '@/store';
 
 export default function LoginScreen() {
+  const signInDemo = useAuthStore((s) => s.signInDemo);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   async function handleSignIn() {
     setError(null);
+    setInfo(null);
     if (!email || !password) {
       setError('Please enter your email and password.');
       return;
@@ -25,8 +30,8 @@ export default function LoginScreen() {
       setLoading(true);
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Sign in failed.');
     } finally {
       setLoading(false);
     }
@@ -34,6 +39,7 @@ export default function LoginScreen() {
 
   async function handleSignUp() {
     setError(null);
+    setInfo(null);
     if (!email || !password || !username) {
       setError('Please fill in all fields.');
       return;
@@ -49,11 +55,34 @@ export default function LoginScreen() {
 
       if (!data.session) {
         // Email confirmation is required — profile will be created by trigger on confirm
-        setError('Account created! Check your email to confirm before signing in.');
+        setInfo('Account created! Check your email to confirm before signing in.');
         return;
       }
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Sign up failed.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError(null);
+    setInfo(null);
+    if (!email.trim()) {
+      setError('Enter your email address above first.');
+      return;
+    }
+    try {
+      setLoading(true);
+      const redirectTo =
+        Platform.OS === 'web' && typeof window !== 'undefined'
+          ? `${window.location.origin}/auth/callback`
+          : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (error) throw error;
+      setInfo('Password reset email sent! Check your inbox.');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not send reset email.');
     } finally {
       setLoading(false);
     }
@@ -103,14 +132,33 @@ export default function LoginScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
         />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor="#5a7a5a"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
+        <View style={styles.passwordWrap}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Password"
+            placeholderTextColor="#5a7a5a"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+          />
+          <TouchableOpacity
+            style={styles.eyeBtn}
+            onPress={() => setShowPassword((prev) => !prev)}
+            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+          >
+            <MaterialCommunityIcons
+              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color="#7ec87e"
+            />
+          </TouchableOpacity>
+        </View>
+
+        {mode === 'signin' && (
+          <TouchableOpacity style={styles.forgotBtn} onPress={handleForgotPassword} disabled={loading}>
+            <Text style={styles.forgotText}>Forgot password?</Text>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity
           style={styles.btn}
@@ -122,15 +170,24 @@ export default function LoginScreen() {
             : <Text style={styles.btnText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>}
         </TouchableOpacity>
 
-        {error && (
-          <View style={[styles.errorBox, error.startsWith('Account created') && styles.infoBox]}>
+        <TouchableOpacity
+          style={styles.demoBtn}
+          onPress={signInDemo}
+          disabled={loading}
+        >
+          <MaterialCommunityIcons name="compass-outline" size={18} color="#7ec87e" />
+          <Text style={styles.demoBtnText}>Continue in Demo Mode</Text>
+        </TouchableOpacity>
+
+        {(error || info) && (
+          <View style={[styles.errorBox, info ? styles.infoBox : null]}>
             <MaterialCommunityIcons
-              name={error.startsWith('Account created') ? 'email-check-outline' : 'alert-circle-outline'}
+              name={info ? 'email-check-outline' : 'alert-circle-outline'}
               size={16}
-              color={error.startsWith('Account created') ? '#7ec87e' : '#ff6b6b'}
+              color={info ? '#7ec87e' : '#ff6b6b'}
             />
-            <Text style={[styles.errorText, error.startsWith('Account created') && styles.infoText]}>
-              {error}
+            <Text style={[styles.errorText, info ? styles.infoText : null]}>
+              {info ?? error}
             </Text>
           </View>
         )}
@@ -167,6 +224,35 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#2d5a27',
   },
+  passwordWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0f1f0f',
+    borderRadius: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#2d5a27',
+  },
+  passwordInput: {
+    flex: 1,
+    color: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+  },
+  eyeBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    marginBottom: 8,
+  },
+  forgotText: {
+    color: '#7ec87e',
+    fontSize: 13,
+    fontWeight: '500',
+  },
   btn: {
     backgroundColor: '#2d5a27',
     paddingVertical: 16,
@@ -175,6 +261,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  demoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 10,
+    backgroundColor: '#0f1f0f',
+    borderWidth: 1,
+    borderColor: '#2d5a27',
+  },
+  demoBtnText: { color: '#7ec87e', fontSize: 15, fontWeight: '600' },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',

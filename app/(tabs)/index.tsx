@@ -1,6 +1,7 @@
 // app/tabs/index.tsx  — Home: stats + recent hikes
-import { type ComponentProps, useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { type ComponentProps, useCallback, useState } from 'react';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '@/store';
 import { fetchRecentHikes, fetchUserProfile } from '@/lib/supabase/queries';
@@ -8,20 +9,30 @@ import { formatElapsed } from '@/lib/utils/achievements';
 import type { Hike, UserProfile } from '@/types';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [hikes, setHikes] = useState<Hike[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
+  const loadData = useCallback(async () => {
     if (!user) return;
-    Promise.all([fetchUserProfile(user.id), fetchRecentHikes(user.id)])
-      .then(([p, h]) => {
-        setProfile(p);
-        setHikes(h);
-      })
-      .finally(() => setLoading(false));
+    try {
+      const [p, h] = await Promise.all([fetchUserProfile(user.id), fetchRecentHikes(user.id)]);
+      setProfile(p);
+      setHikes(h);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   if (loading) {
     return (
@@ -58,7 +69,19 @@ export default function HomeScreen() {
           data={hikes}
           keyExtractor={(h) => h.id}
           contentContainerStyle={{ paddingBottom: 20 }}
-          renderItem={({ item }) => <HikeRow hike={item} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadData();
+              }}
+              tintColor="#7ec87e"
+            />
+          }
+          renderItem={({ item }) => (
+            <HikeRow hike={item} onPress={() => router.push(`/hike/${item.id}`)} />
+          )}
         />
       )}
     </View>
@@ -75,10 +98,10 @@ function StatCard({ icon, label, value }: Readonly<{ icon: ComponentProps<typeof
   );
 }
 
-function HikeRow({ hike }: Readonly<{ hike: Hike }>) {
+function HikeRow({ hike, onPress }: Readonly<{ hike: Hike; onPress: () => void }>) {
   const date = new Date(hike.start_time).toLocaleDateString();
   return (
-    <View style={styles.hikeRow}>
+    <TouchableOpacity style={styles.hikeRow} onPress={onPress}>
       <View style={styles.hikeIcon}>
         <MaterialCommunityIcons name="map-marker-path" size={20} color="#7ec87e" />
       </View>
@@ -92,7 +115,7 @@ function HikeRow({ hike }: Readonly<{ hike: Hike }>) {
       <View style={[styles.hikeBadge, hike.status === 'completed' ? styles.badgeGreen : styles.badgeGrey]}>
         <Text style={styles.hikeBadgeText}>{hike.status}</Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
