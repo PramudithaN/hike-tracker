@@ -1,45 +1,61 @@
 // app/(tabs)/_layout.tsx
-import { type ComponentProps } from 'react';
 import { Tabs } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Platform } from 'react-native';
+import { Compass, Navigation, Trophy, Award, User } from 'lucide-react-native';
+import { useAppTheme } from '@/lib/theme';
 
-type MCIName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-type TabIconProps = { focused: boolean; color: string; size: number };
+type TabIconProps = { color: string; size: number; focused: boolean };
 
-// Icon renderers defined at module level — avoids nested-component lint warning.
-function makeIcon(icon: MCIName, activeIcon: MCIName) {
-  return function TabIcon({ focused, color, size }: TabIconProps) {
-    return <MaterialCommunityIcons name={focused ? activeIcon : icon} size={size} color={color} />;
-  };
+function ExploreIcon({ color, focused }: TabIconProps) {
+  return <Compass size={22} color={color} strokeWidth={focused ? 2.3 : 1.75} />;
+}
+function HikeIcon({ color, focused }: TabIconProps) {
+  return <Navigation size={21} color={color} strokeWidth={focused ? 2.3 : 1.75} />;
+}
+function LeadersIcon({ color, focused }: TabIconProps) {
+  return <Trophy size={21} color={color} strokeWidth={focused ? 2.3 : 1.75} />;
+}
+function BadgesIcon({ color, focused }: TabIconProps) {
+  return <Award size={22} color={color} strokeWidth={focused ? 2.3 : 1.75} />;
+}
+function ProfileIcon({ color, focused }: TabIconProps) {
+  return <User size={22} color={color} strokeWidth={focused ? 2.3 : 1.75} />;
 }
 
-const HomeIcon        = makeIcon('home-outline',          'home');
-const HikeIcon        = makeIcon('hiking',                'hiking');
-const LeaderboardIcon = makeIcon('trophy-outline',        'trophy');
-const AchieveIcon     = makeIcon('medal-outline',         'medal');
-const ProfileIcon     = makeIcon('account-circle-outline','account-circle');
-
 export default function TabLayout() {
+  const { isDark, colors } = useAppTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#0f1f0f',
-          borderTopColor: '#2d5a27',
-          height: 64,
-          paddingBottom: 10,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          height: Platform.OS === 'ios' ? 86 : 68,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === 'ios' ? 22 : 8,
         },
-        tabBarActiveTintColor: '#7ec87e',
-        tabBarInactiveTintColor: '#5a7a5a',
-        tabBarLabelStyle: { fontSize: 11 },
+        tabBarItemStyle: {
+          paddingVertical: 2,
+          justifyContent: 'center',
+        },
+        tabBarActiveTintColor: isDark ? colors.lime : colors.forest,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          lineHeight: 14,
+          letterSpacing: 0.1,
+        },
       }}
     >
-      <Tabs.Screen name="index"        options={{ title: 'Home',    tabBarIcon: HomeIcon }} />
-      <Tabs.Screen name="hike"         options={{ title: 'Hike',    tabBarIcon: HikeIcon }} />
-      <Tabs.Screen name="leaderboard"  options={{ title: 'Leaders', tabBarIcon: LeaderboardIcon }} />
-      <Tabs.Screen name="achievements" options={{ title: 'Badges',  tabBarIcon: AchieveIcon }} />
-      <Tabs.Screen name="profile"      options={{ title: 'Profile', tabBarIcon: ProfileIcon }} />
+      <Tabs.Screen name="index" options={{ title: 'Explore', tabBarIcon: ExploreIcon }} />
+      <Tabs.Screen name="hike" options={{ title: 'Hike', tabBarIcon: HikeIcon }} />
+      <Tabs.Screen name="leaderboard" options={{ title: 'Leaders', tabBarIcon: LeadersIcon }} />
+      <Tabs.Screen name="achievements" options={{ title: 'Badges', tabBarIcon: BadgesIcon }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ProfileIcon }} />
     </Tabs>
   );
 }

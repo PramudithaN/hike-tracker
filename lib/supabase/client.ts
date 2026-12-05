@@ -14,6 +14,14 @@ if (__DEV__ && (!supabaseUrl || !supabaseAnonKey)) {
   throw new Error('Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY in .env');
 }
 
+const isSSR = Platform.OS === 'web' && typeof window === 'undefined';
+
+const noopStorage = {
+  getItem: async (_key: string) => null,
+  setItem: async (_key: string, _value: string) => {},
+  removeItem: async (_key: string) => {},
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   // Force the native RN fetch (OkHttp on Android / NSURLSession on iOS)
   // instead of cross-fetch → whatwg-fetch which causes "Network request failed"
@@ -21,9 +29,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     fetch: fetch.bind(globalThis),
   },
   auth: {
-    storage: AsyncStorage,
-    detectSessionInUrl: Platform.OS === 'web',
-    persistSession: true,
-    autoRefreshToken: true,
+    storage: isSSR ? noopStorage : AsyncStorage,
+    detectSessionInUrl: Platform.OS === 'web' && !isSSR,
+    persistSession: !isSSR,
+    autoRefreshToken: !isSSR,
   },
 });

@@ -1,12 +1,33 @@
 // app/auth/login.tsx
 import { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
+  ScrollView,
+  ImageBackground,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Mountain,
+  ArrowUpRight,
+  Mail,
+  Lock,
+  User as UserIcon,
+  Eye,
+  EyeOff,
+  Compass,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react-native';
 import { supabase } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store';
+import { COLORS, RADII, SHADOWS, TRAIL_IMAGES } from '@/lib/theme';
 
 export default function LoginScreen() {
   const signInDemo = useAuthStore((s) => s.signInDemo);
@@ -54,7 +75,6 @@ export default function LoginScreen() {
       if (error) throw error;
 
       if (!data.session) {
-        // Email confirmation is required — profile will be created by trigger on confirm
         setInfo('Account created! Check your email to confirm before signing in.');
         return;
       }
@@ -93,203 +113,386 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.inner}>
-        <MaterialCommunityIcons name="terrain" size={56} color="#7ec87e" style={styles.icon} />
-        <Text style={styles.title}>TrailMark</Text>
-        <Text style={styles.subtitle}>Track every summit</Text>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.shell}>
+          {/* Editorial Hero Card */}
+          <View style={styles.heroWrap}>
+            <ImageBackground
+              source={{ uri: TRAIL_IMAGES.heroForest }}
+              style={styles.heroBg}
+              imageStyle={styles.heroImage}
+            >
+              <LinearGradient
+                colors={['rgba(17,25,18,0.22)', 'rgba(17,25,18,0.88)']}
+                style={styles.heroOverlay}
+              >
+                <View style={styles.brandRow}>
+                  <View style={styles.brandBadge}>
+                    <Mountain size={16} color={COLORS.charcoal} strokeWidth={2.2} />
+                  </View>
+                  <Text style={styles.brandName}>TRAILMARK</Text>
+                </View>
 
-        <View style={styles.toggle}>
-          <TouchableOpacity
-            style={[styles.toggleBtn, mode === 'signin' && styles.toggleActive]}
-            onPress={() => setMode('signin')}
-          >
-            <Text style={[styles.toggleText, mode === 'signin' && styles.toggleTextActive]}>Sign in</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.toggleBtn, mode === 'signup' && styles.toggleActive]}
-            onPress={() => setMode('signup')}
-          >
-            <Text style={[styles.toggleText, mode === 'signup' && styles.toggleTextActive]}>Sign up</Text>
-          </TouchableOpacity>
-        </View>
-
-        {mode === 'signup' && (
-          <TextInput
-            style={styles.input}
-            placeholder="Username"
-            placeholderTextColor="#5a7a5a"
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="none"
-          />
-        )}
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor="#5a7a5a"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-        <View style={styles.passwordWrap}>
-          <TextInput
-            style={styles.passwordInput}
-            placeholder="Password"
-            placeholderTextColor="#5a7a5a"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-          />
-          <TouchableOpacity
-            style={styles.eyeBtn}
-            onPress={() => setShowPassword((prev) => !prev)}
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-          >
-            <MaterialCommunityIcons
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={20}
-              color="#7ec87e"
-            />
-          </TouchableOpacity>
-        </View>
-
-        {mode === 'signin' && (
-          <TouchableOpacity style={styles.forgotBtn} onPress={handleForgotPassword} disabled={loading}>
-            <Text style={styles.forgotText}>Forgot password?</Text>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={mode === 'signin' ? handleSignIn : handleSignUp}
-          disabled={loading}
-        >
-          {loading
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={styles.btnText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.demoBtn}
-          onPress={signInDemo}
-          disabled={loading}
-        >
-          <MaterialCommunityIcons name="compass-outline" size={18} color="#7ec87e" />
-          <Text style={styles.demoBtnText}>Continue in Demo Mode</Text>
-        </TouchableOpacity>
-
-        {(error || info) && (
-          <View style={[styles.errorBox, info ? styles.infoBox : null]}>
-            <MaterialCommunityIcons
-              name={info ? 'email-check-outline' : 'alert-circle-outline'}
-              size={16}
-              color={info ? '#7ec87e' : '#ff6b6b'}
-            />
-            <Text style={[styles.errorText, info ? styles.infoText : null]}>
-              {info ?? error}
-            </Text>
+                <View style={styles.heroBottom}>
+                  <View style={styles.heroPill}>
+                    <Text style={styles.heroPillText}>GPS · SUMMIT LOGS</Text>
+                  </View>
+                  <Text style={styles.heroTitle}>Walks made{'\n'}for summits.</Text>
+                  <Text style={styles.heroSub}>
+                    Record routes, mark peaks, and track every kilometer on the trail.
+                  </Text>
+                </View>
+              </LinearGradient>
+            </ImageBackground>
           </View>
-        )}
-      </View>
+
+          {/* Form Card */}
+          <View style={styles.card}>
+            <View style={styles.toggle}>
+              <TouchableOpacity
+                style={[styles.toggleBtn, mode === 'signin' && styles.toggleActive]}
+                onPress={() => {
+                  setMode('signin');
+                  setError(null);
+                  setInfo(null);
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.toggleText, mode === 'signin' && styles.toggleTextActive]}>
+                  Sign in
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toggleBtn, mode === 'signup' && styles.toggleActive]}
+                onPress={() => {
+                  setMode('signup');
+                  setError(null);
+                  setInfo(null);
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.toggleText, mode === 'signup' && styles.toggleTextActive]}>
+                  Sign up
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {mode === 'signup' && (
+              <View style={styles.inputWrap}>
+                <UserIcon size={18} color={COLORS.textMuted} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Username"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={username}
+                  onChangeText={setUsername}
+                  autoCapitalize="none"
+                />
+              </View>
+            )}
+
+            <View style={styles.inputWrap}>
+              <Mail size={18} color={COLORS.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Email address"
+                placeholderTextColor={COLORS.textMuted}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+
+            <View style={styles.inputWrap}>
+              <Lock size={18} color={COLORS.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                placeholderTextColor={COLORS.textMuted}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword((prev) => !prev)}
+                hitSlop={8}
+                activeOpacity={0.7}
+              >
+                {showPassword ? (
+                  <EyeOff size={18} color={COLORS.textMuted} />
+                ) : (
+                  <Eye size={18} color={COLORS.textMuted} />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {mode === 'signin' && (
+              <TouchableOpacity
+                style={styles.forgotBtn}
+                onPress={handleForgotPassword}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.forgotText}>Forgot password?</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={styles.btn}
+              onPress={mode === 'signin' ? handleSignIn : handleSignUp}
+              disabled={loading}
+              activeOpacity={0.88}
+            >
+              {loading ? (
+                <ActivityIndicator color={COLORS.textOnDark} />
+              ) : (
+                <>
+                  <Text style={styles.btnText}>
+                    {mode === 'signin' ? 'Sign in' : 'Create account'}
+                  </Text>
+                  <View style={styles.btnIconCircle}>
+                    <ArrowUpRight size={16} color={COLORS.charcoal} strokeWidth={2.4} />
+                  </View>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.demoBtn}
+              onPress={signInDemo}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              <Compass size={16} color={COLORS.forest} strokeWidth={2.1} />
+              <Text style={styles.demoBtnText}>Explore Demo Mode</Text>
+            </TouchableOpacity>
+
+            {error && (
+              <View style={styles.errorBox}>
+                <AlertCircle size={16} color={COLORS.danger} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
+
+            {info && (
+              <View style={[styles.errorBox, styles.infoBox]}>
+                <CheckCircle2 size={16} color={COLORS.forest} />
+                <Text style={[styles.errorText, styles.infoText]}>{info}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1a2e1a' },
-  inner: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
-  icon: { alignSelf: 'center', marginBottom: 8 },
-  title: { color: '#fff', fontSize: 32, fontWeight: '700', textAlign: 'center' },
-  subtitle: { color: '#7ec87e', fontSize: 15, textAlign: 'center', marginBottom: 36 },
-  toggle: {
-    flexDirection: 'row',
-    backgroundColor: '#0f1f0f',
-    borderRadius: 10,
-    marginBottom: 20,
-    padding: 4,
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
   },
-  toggleBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  toggleActive: { backgroundColor: '#2d5a27' },
-  toggleText: { color: '#5a7a5a', fontSize: 15 },
-  toggleTextActive: { color: '#fff', fontWeight: '600' },
-  input: {
-    backgroundColor: '#0f1f0f',
-    color: '#fff',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#2d5a27',
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 16,
+    paddingVertical: 32,
   },
-  passwordWrap: {
+  shell: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    gap: 16,
+  },
+  heroWrap: {
+    borderRadius: RADII.lg,
+    overflow: 'hidden',
+    height: 240,
+    backgroundColor: COLORS.forestDeep,
+    ...SHADOWS.card,
+  },
+  heroBg: {
+    flex: 1,
+  },
+  heroImage: {
+    borderRadius: RADII.lg,
+  },
+  heroOverlay: {
+    flex: 1,
+    padding: 20,
+    justifyContent: 'space-between',
+  },
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0f1f0f',
-    borderRadius: 10,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#2d5a27',
+    gap: 8,
   },
-  passwordInput: {
+  brandBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandName: {
+    color: COLORS.textOnDark,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1.6,
+  },
+  heroBottom: {
+    gap: 6,
+  },
+  heroPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    marginBottom: 2,
+  },
+  heroPillText: {
+    color: COLORS.lime,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+  },
+  heroTitle: {
+    color: COLORS.textOnDark,
+    fontSize: 28,
+    fontWeight: '700',
+    lineHeight: 32,
+    letterSpacing: -0.5,
+  },
+  heroSub: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOWS.card,
+  },
+  toggle: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: RADII.pill,
+    padding: 4,
+    marginBottom: 18,
+  },
+  toggleBtn: {
     flex: 1,
-    color: '#fff',
-    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADII.pill,
+    alignItems: 'center',
+  },
+  toggleActive: {
+    backgroundColor: COLORS.forest,
+  },
+  toggleText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  toggleTextActive: {
+    color: COLORS.textOnDark,
+  },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.bg,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  input: {
+    flex: 1,
+    color: COLORS.textPrimary,
     paddingVertical: 14,
     fontSize: 15,
-  },
-  eyeBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   forgotBtn: {
     alignSelf: 'flex-end',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   forgotText: {
-    color: '#7ec87e',
-    fontSize: 13,
-    fontWeight: '500',
+    color: COLORS.forest,
+    fontSize: 12,
+    fontWeight: '600',
   },
   btn: {
-    backgroundColor: '#2d5a27',
-    paddingVertical: 16,
-    borderRadius: 12,
+    backgroundColor: COLORS.charcoal,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: RADII.pill,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 2,
   },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  btnText: {
+    color: COLORS.textOnDark,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  btnIconCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   demoBtn: {
+    marginTop: 10,
+    paddingVertical: 12,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.limeSoft,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 10,
-    backgroundColor: '#0f1f0f',
-    borderWidth: 1,
-    borderColor: '#2d5a27',
   },
-  demoBtnText: { color: '#7ec87e', fontSize: 15, fontWeight: '600' },
+  demoBtnText: {
+    color: COLORS.forest,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginTop: 14,
-    backgroundColor: 'rgba(255,107,107,0.12)',
-    borderWidth: 1,
-    borderColor: '#ff6b6b',
-    borderRadius: 10,
+    backgroundColor: COLORS.dangerBg,
+    borderRadius: RADII.md,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  errorText: { color: '#ff6b6b', fontSize: 13, flex: 1 },
-  infoBox: {
-    backgroundColor: 'rgba(126,200,126,0.12)',
-    borderColor: '#7ec87e',
+  errorText: {
+    color: COLORS.danger,
+    fontSize: 13,
+    flex: 1,
   },
-  infoText: { color: '#7ec87e' },
+  infoBox: {
+    backgroundColor: COLORS.limeSoft,
+  },
+  infoText: {
+    color: COLORS.forest,
+  },
 });

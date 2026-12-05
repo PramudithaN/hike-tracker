@@ -67,3 +67,21 @@ export function calculateRouteMetrics(points: GeoPoint[]): RouteMetrics {
     elevationGainM: Math.round(elevationGainM),
   };
 }
+
+/**
+ * Filters out low-accuracy GPS fixes and stationary jitter (< minDistanceM).
+ */
+export function shouldAcceptWaypoint(
+  prev: GeoPoint | null,
+  next: GeoPoint,
+  accuracyMeters?: number | null,
+  maxAccuracyM = 30,
+  minDistanceM = 8,
+): boolean {
+  if (accuracyMeters != null && accuracyMeters > maxAccuracyM) {
+    return false;
+  }
+  if (!prev) return true;
+  const distMeters = haversineDistanceKm(prev, next) * 1000;
+  return distMeters >= minDistanceM;
+}

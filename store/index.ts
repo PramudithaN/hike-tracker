@@ -172,3 +172,27 @@ export const useHikeStore = create<HikeState>()(
     },
   ),
 );
+
+// ── Theme store ──────────────────────────────────────────────────────────────
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+interface ThemeState {
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
+  toggleTheme: (currentlyDark: boolean) => void;
+}
+
+export const useThemeStore = create<ThemeState>()(
+  persist(
+    (set) => ({
+      themeMode: 'system',
+      setThemeMode: (themeMode) => set({ themeMode }),
+      toggleTheme: (currentlyDark) => set({ themeMode: currentlyDark ? 'light' : 'dark' }),
+    }),
+    {
+      name: '@trailmark/theme-store',
+      storage: createJSONStorage(() => AsyncStorage),
+    },
+  ),
+);

@@ -4,6 +4,7 @@ import { insertWaypoints } from '@/lib/supabase/queries';
 
 export const OFFLINE_WAYPOINTS_STORAGE_KEY = '@trailmark/offline-waypoints';
 export const ACTIVE_HIKE_ID_STORAGE_KEY = '@trailmark/active-hike-id';
+const LAST_FLUSH_TIME_KEY = '@trailmark/last-waypoint-flush';
 
 export interface WaypointInput {
   latitude: number;
@@ -126,4 +127,48 @@ export async function submitWaypointsWithRetry(
     await enqueueWaypoints(hikeId, stamped);
     return false;
   }
+}
+
+export async function getQueuedPointsForHike(hikeId: string): Promise<WaypointInput[]> {
+  const queue = await getQueuedWaypoints();
+  return queue.filter((b) => b.hikeId === hikeId).flatMap((b) => b.points);
+}
+
+export async function getQueuedCountForHike(hikeId: string): Promise<number> {
+  const pts = await getQueuedPointsForHike(hikeId);
+  return pts.length;
+}
+
+/**
+ * Battery-friendly batched sync: buffers waypoints locally in AsyncStorage and only
+ * wakes the network radio to flush when batchSize (default 10) or maxAgeMs (60s) is reached.
+ */
+export async function queueAndMaybeFlushWaypoints(
+  hikeId: string,
+  points: WaypointInput[],
+  options: { batchSize?: number; maxAgeMs?: number } = {},
+): Promise<{ queued: number; flushed: number }> {
+  if (points.length === 0) {
+    return { queued: await getQueuedCountForHike(hikeId), flushed: 0 };
+  }
+
+  const batchSize = options.batchSize ?? 10;
+  const maxAgeMs = options.maxAgeMs ?? 60_000;
+
+  await enqueueWaypoints(hikeId, points);
+  const queuedCount = await getQueuedCountForHike(hikeId);
+
+  const rawLastFlush = await AsyncStorage.getItem(LAST_FLUSH_TIME_KEY);
+  const lastFlush = rawLastFlush ? Number(rawLastFlush) : 0;
+  const ageMs = Date.now() - lastFlush;
+
+  if (queuedCount >= batchSize || ageMs >= maxAgeMs) {
+    const res = await flushWaypointQueue();
+    if (res.flushed > 0) {
+      await AsyncStorage.setItem(LAST_FLUSH_TIME_KEY, String(Date.now()));
+    }
+    return { queued: res.remaining, flushed: res.flushed };
+  }
+
+  return { queued: queuedCount, flushed: 0 };
 }

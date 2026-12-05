@@ -3,8 +3,10 @@ import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '@/store';
+import { useAppTheme } from '@/lib/theme';
 
 export default function RootLayout() {
+  const { isDark } = useAppTheme();
   const { user, loading, listenToAuthChanges } = useAuthStore();
   const router = useRouter();
   const segments = useSegments();
@@ -32,7 +34,7 @@ export default function RootLayout() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="hike/[id]" />
